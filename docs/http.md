@@ -12,6 +12,7 @@
 | GET | /v1/deltas | after、ceiling、limit，游标页只含变更元数据 |
 | GET | /v1/releases | 版本、策略摘要和草稿状态 |
 | POST | /v1/preview | revision、可选 examples 数组 |
+| POST | /v1/allocation/preview | film、minute，整批预览同片多场候补配座，不占座 |
 | POST | /v1/ingest | 一个或多个具备 id 和单调 sequence 的 events |
 | POST | /v1/stage | policy 对象 |
 | POST | /v1/publish | revision、expected_generation、可选校验字段 |
@@ -22,3 +23,10 @@
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。
+
+## 同片多场整批配座
+
+1. 场务先 `POST /v1/allocation/preview`（仅编辑及以上角色），得到每张候补单分到的场次、入座人数、评分总和与 `basis` 指纹。预览走只读事务，不占座，也不阻塞其他影片的认领。
+2. 再 `POST /v1/operate`，command 为 `confirm_allocation`，payload 带 `film`、`minute`、本次配座流水 `reference`，可附预览拿到的 `basis`。
+3. 确认时若候补或余座有变（`basis` 不一致）会按最新状态重算并在响应里标 `recomputed: true`；已有暂留照旧保留，响应中标记为 `kept`。
+4. 整批暂留在同一事务内生效，失败不留半批；以相同 Idempotency-Key 或相同 `reference` 重试不会重复占座。响应的 `assignments` 写明每张候补单分到的场次与暂留单号。

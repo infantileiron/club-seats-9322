@@ -1,12 +1,13 @@
 from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
 from app.access import Actor
 from app.db import Store
+from app.domain.batch import preview_plan
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
-from app.errors import BusinessError
+from app.errors import BusinessError, Missing
 from app.jsoncodec import integer, object_value
 import platform
 from app.mutations import operate
-from app.search import live_search
+from app.search import context_for, live_search
 
 
 class CatalogService:
@@ -55,6 +56,24 @@ class CatalogService:
         actor.require("preview")
         with self.store.transaction() as db:
             return release_checks.preview(db, actor, payload)
+
+    def preview_allocation(self, actor, payload):
+        actor.require("edit")
+        payload = object_value(payload)
+        with self.store.transaction() as db:
+            current = releases.active(db)
+            if current is None:
+                raise Missing("Publish a catalog before planning allocations")
+            records = [row[2] for row in inventory.rows_at_head(db)]
+            policy = policies.get(db, current["revision"])
+            context = {"actor": actor.name, "role": actor.role}
+            if "minute" in payload:
+                context["minute"] = payload["minute"]
+            try:
+                plan = preview_plan(payload, records, policy, context)
+            except (ValueError, TypeError, KeyError, OverflowError) as error:
+                raise BusinessError(str(error)[:300]) from error
+            return {**plan, "generation": current["generation"], "revision": current["revision"]}
 
     def deltas(self, actor, after=0, ceiling=None, limit=25):
         actor.require("preview")

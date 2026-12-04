@@ -63,6 +63,8 @@ def dispatch_post(service, actor, path, payload, key):
         return service.search(actor, payload.get("query"), payload.get("observe", False))
     if path == "/v1/preview":
         return service.preview(actor, payload)
+    if path == "/v1/allocation/preview":
+        return service.preview_allocation(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
     commands = {"ingest", "stage", "publish", "rollback", "operate"}

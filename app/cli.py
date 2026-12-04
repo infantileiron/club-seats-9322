@@ -56,6 +56,8 @@ def command_handler(args, service, actor):
         return service.search(actor, body, args.observe)
     if command == "preview":
         return service.preview(actor, body)
+    if command == "allocation":
+        return service.preview_allocation(actor, body)
     if command == "feedback":
         return service.add_feedback(actor, body)
     return service.edit(actor, command, body, args.key)

@@ -104,7 +104,8 @@
         "app/domain/contracts.py",
         "app/domain/engine.py",
         "app/domain/seats.py",
-        "app/domain/workflow.py"
+        "app/domain/workflow.py",
+        "app/domain/batch.py"
       ],
       "tests": [
         "tests/test_domain.py::CinemaWaitlist.test_demo",
@@ -113,7 +114,32 @@
         "tests/test_domain.py::CinemaWaitlist.test_mutual_exclusion_across_same_film",
         "tests/test_domain.py::CinemaWaitlist.test_claim_ownership_and_persistence",
         "tests/test_domain.py::CinemaWaitlist.test_expiry_releases",
-        "tests/test_domain.py::CinemaWaitlist.test_no_accessible_seats"
+        "tests/test_domain.py::CinemaWaitlist.test_no_accessible_seats",
+        "tests/test_batch.py::BatchPlanTests.test_maximizes_seated_people_and_names_each_screening",
+        "tests/test_batch.py::BatchPlanTests.test_equal_headcount_prefers_higher_score_total",
+        "tests/test_batch.py::BatchPlanTests.test_member_is_seated_in_at_most_one_screening",
+        "tests/test_batch.py::BatchPlanTests.test_existing_holds_stay_and_limit_capacity",
+        "tests/test_batch.py::BatchPlanTests.test_group_is_never_split_across_screenings",
+        "tests/test_batch.py::BatchPlanTests.test_started_screening_is_skipped",
+        "tests/test_batch.py::BatchPlanTests.test_plan_is_deterministic",
+        "tests/test_batch.py::BatchPlanTests.test_basis_tracks_waitlist_and_seat_changes",
+        "tests/test_batch.py::BatchPlanTests.test_unknown_or_finished_film_rejected",
+        "tests/test_batch.py::ConfirmFlowTests.test_confirm_emits_one_hold_per_assignment",
+        "tests/test_batch.py::ConfirmFlowTests.test_confirm_reports_recompute_when_basis_changes",
+        "tests/test_batch.py::ConfirmFlowTests.test_confirm_requires_staff_and_nonempty_plan",
+        "tests/test_batch.py::ConfirmFlowTests.test_retry_with_same_reference_keeps_existing_holds",
+        "tests/test_batch.py::ConfirmFlowTests.test_declined_hold_is_not_reoffered_under_same_reference",
+        "tests/test_batch.py::ServiceBatchTests.test_preview_seats_without_holding",
+        "tests/test_batch.py::ServiceBatchTests.test_preview_requires_staff_role",
+        "tests/test_batch.py::ServiceBatchTests.test_confirm_applies_whole_batch_and_blocks_replay",
+        "tests/test_batch.py::ServiceBatchTests.test_confirm_recomputes_when_queue_or_seats_changed",
+        "tests/test_batch.py::ServiceBatchTests.test_failed_confirm_leaves_no_partial_batch",
+        "tests/test_batch.py::ServiceBatchTests.test_concurrent_confirms_same_film_apply_whole_or_fail_clean",
+        "tests/test_batch.py::ServiceBatchTests.test_concurrent_confirms_different_films_both_apply",
+        "tests/test_batch.py::ServiceBatchTests.test_preview_reads_while_another_change_is_open",
+        "tests/test_batch.py::ServiceBatchTests.test_other_films_remain_claimable_during_batch",
+        "tests/test_entry_points.py::HttpTests.test_allocation_preview_and_confirm_flow",
+        "tests/test_entry_points.py::CliTests.test_cli_allocation_preview"
       ]
     }
   ],
@@ -153,6 +179,18 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "整批配座确认中途失败留下半批暂留",
+      "test": "tests/test_batch.py::ServiceBatchTests.test_failed_confirm_leaves_no_partial_batch"
+    },
+    {
+      "risk": "重试或并发确认让同一候补重复占座",
+      "test": "tests/test_batch.py::ServiceBatchTests.test_confirm_applies_whole_batch_and_blocks_replay"
+    },
+    {
+      "risk": "配座预览长时间占用写锁导致其他影片无法认领",
+      "test": "tests/test_batch.py::ServiceBatchTests.test_preview_reads_while_another_change_is_open"
     }
   ]
 }

@@ -13,6 +13,7 @@ python3 -m app deltas --limit 4
 python3 -m app --actor demo-viewer --role viewer search examples/query.json
 python3 -m app --actor demo-viewer --role viewer search examples/dirty-query.json
 python3 -m app operate examples/operation.json --key sample-operation
+python3 -m app --actor staff --role editor allocation examples/allocation.json
 python3 -m unittest
 ```
 
@@ -25,6 +26,7 @@ python3 -m unittest
 - 15:20 系统优先使用较早候补记录，并按社员近期到场偏好平衡相近入队单。
 - 15:25 同片已看过或已锁其他场次的社员跳过本次推荐。
 - 16:00 场务留出一个限时席位，发给候补社员本人确认。
+- 16:10 场务按影片整批预览多场退票配座，确认后各候补单按所分场次同时暂留。
 - 16:15 超时席位恢复，剧场交班单核验已认领人数与可分配余量。
 
 ## HTTP 服务

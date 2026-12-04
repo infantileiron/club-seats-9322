@@ -36,6 +36,17 @@ def _valid(queue, screening, occupied, minute, seats, accessible):
     return (queue["member"], screening["film"]) not in occupied
 
 
+def eligible(queue, screening, occupied, minute, seats, accessible):
+    return _valid(queue, screening, occupied, minute, seats, accessible)
+
+
+def rating(weights, joined, genres, history, minute):
+    wait_weight, affinity_weight, horizon = weights
+    wait = minute - joined
+    preference = affinity(genres, history, minute, horizon)
+    return wait_weight * min(wait / 120, 1) + affinity_weight * preference
+
+
 def evaluate(query, records, policy, context):
     minute = effective_minute(query, context)
     screening = find_screening(records, bounded(query.get("screening"), "放映编号"))
@@ -50,11 +61,11 @@ def evaluate(query, records, policy, context):
         if row.get("kind") != "waiting" or not _valid(row, screening, occupied, minute, total, accessible):
             continue
         wait = minute - row["joined"]
-        preference = affinity(screening["genres"], row["history"], minute, horizon)
-        rating = wait_weight * min(wait / 120, 1) + affinity_weight * preference
-        candidates.append(((-rating, row["joined"], row["id"]), {
+        score = rating((wait_weight, affinity_weight, horizon), row["joined"],
+                       screening["genres"], row["history"], minute)
+        candidates.append(((-score, row["joined"], row["id"]), {
             "id": row["id"], "waited_minute": wait, "seats": row["size"],
-            "accessible_seats": row["access"], "score": round(rating, 4),
+            "accessible_seats": row["access"], "score": round(score, 4),
         }))
     return {"items": [row for _, row in sorted(candidates)], "available": total,
             "accessible_available": accessible, "reason": None}

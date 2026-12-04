@@ -73,6 +73,30 @@ class HttpTests(CatalogCase):
         status, _, _ = self.request("GET", "/v1/audit?after=1&after=2", PUBLISH_TOKEN)
         self.assertEqual(status, 400)
 
+    def test_allocation_preview_and_confirm_flow(self):
+        status, _, plan = self.request("POST", "/v1/allocation/preview", EDIT_TOKEN,
+                                       {"film": "sea-cards", "minute": 414})
+        self.assertEqual(status, 200)
+        self.assertEqual(plan["seated"], 3)
+        self.assertEqual({item["queue_id"]: item["screening"] for item in plan["assignments"]},
+                         {"WT-Q01": "WT-evening", "WT-Q02": "WT-noon"})
+        self.assertEqual(self.request("POST", "/v1/allocation/preview", VIEW_TOKEN,
+                                      {"film": "sea-cards", "minute": 414})[0], 403)
+        operation = {"command": "confirm_allocation",
+                     "payload": {"film": "sea-cards", "minute": 414, "reference": "batch-1",
+                                 "basis": plan["basis"]},
+                     "expected_generation": self.generation}
+        status, _, confirmed = self.request("POST", "/v1/operate", EDIT_TOKEN, operation,
+                                            {"Idempotency-Key": "confirm-batch-1"})
+        self.assertEqual(status, 200)
+        self.assertEqual(confirmed["response"]["seated"], 3)
+        self.assertFalse(confirmed["response"]["recomputed"])
+        self.assertEqual(len(confirmed["changed"]), 2)
+        status, _, replay = self.request("POST", "/v1/operate", EDIT_TOKEN, operation,
+                                         {"Idempotency-Key": "confirm-batch-1"})
+        self.assertEqual(status, 200)
+        self.assertEqual(replay, confirmed)
+
 
 class CliTests(CatalogCase):
     def run_cli(self, *args, input_json=None):
@@ -97,3 +121,16 @@ class CliTests(CatalogCase):
         denied = self.run_cli("--role", "viewer", "audit")
         self.assertEqual(denied.returncode, 2)
         self.assertIn("error", json.loads(denied.stderr))
+
+    def test_cli_allocation_preview(self):
+        self.seed()
+        result = self.run_cli("--role", "editor", "allocation", "-",
+                              input_json={"film": "sea-cards", "minute": 414})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = json.loads(result.stdout)
+        self.assertEqual(body["seated"], 3)
+        self.assertEqual({item["queue_id"]: item["screening"] for item in body["assignments"]},
+                         {"WT-Q01": "WT-evening", "WT-Q02": "WT-noon"})
+        denied = self.run_cli("--role", "viewer", "allocation", "-",
+                              input_json={"film": "sea-cards", "minute": 414})
+        self.assertEqual(denied.returncode, 2)
